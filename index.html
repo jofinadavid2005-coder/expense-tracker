@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mint Expenses</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#e6f5ea;--bg2:#c9ebd5;--card:#f4fbf6;--ink:#2f4a3a;--soft:#7a9a86;--mint:#a8dcba;--fn:#d4eedd;--clr:#fbd3d8;--shadow:#b4d8c1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:'Fredoka',system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--bg1),var(--bg2));display:flex;justify-content:center;padding:16px}
+.app{width:100%;max-width:400px;background:var(--card);border-radius:36px;padding:18px;box-shadow:0 20px 50px rgba(80,140,105,.25),inset 0 0 0 2px #fff;align-self:flex-start}
+h1{font-size:18px;margin:2px 6px 12px;font-weight:600}
+.sum{display:flex;align-items:center;gap:14px;background:#fff;border-radius:28px;padding:16px;box-shadow:inset 0 2px 8px rgba(80,140,105,.12)}
+.donut{width:112px;height:112px;flex:none;position:relative}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--soft)}
+.mid b{font-size:17px;color:var(--ink)}
+.legend{flex:1;font-size:14px}
+.legend div{display:flex;align-items:center;gap:8px;padding:2px 0}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.legend span:last-child{margin-left:auto;color:var(--soft)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+input,select{border:0;border-radius:999px;padding:12px 16px;font:inherit;font-size:16px;color:var(--ink);background:#fff;box-shadow:inset 0 2px 6px rgba(80,140,105,.15);min-width:0;width:100%}
+.wide{grid-column:1/3}
+button{border:0;font:inherit;color:var(--ink);cursor:pointer}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #6fbf8a;outline-offset:2px}
+.add{grid-column:1/3;border-radius:999px;padding:12px;font-weight:500;background:var(--mint);box-shadow:0 4px 0 var(--shadow)}
+.add:active{transform:translateY(4px);box-shadow:none}
+ul{list-style:none;margin:14px 0 0;padding:0}
+li{display:flex;align-items:center;gap:10px;background:#fff;border-radius:20px;padding:10px 12px;margin-bottom:8px}
+.txt{flex:1;min-width:0;word-break:break-word}
+.txt small{display:block;color:var(--soft)}
+.amt{font-weight:600}
+.del{background:var(--clr);border-radius:50%;width:28px;height:28px;flex:none;padding:0;font-size:14px}
+.empty{text-align:center;color:var(--soft);padding:14px 0}
+.err{grid-column:1/3;color:#c06a78;font-size:14px;margin:0 6px;min-height:0}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>mint expenses</h1>
+  <section class="sum">
+    <div class="donut"><svg viewBox="0 0 100 100" id="ring"></svg><div class="mid"><span>Total</span><b id="total">₹0</b></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <form id="f">
+    <input id="amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Amount (₹)" aria-label="Amount">
+    <select id="cat" aria-label="Category"></select>
+    <input id="note" class="wide" type="text" maxlength="40" placeholder="What was it for?" aria-label="Note">
+    <p class="err" id="err"></p>
+    <button class="add" type="submit">Add expense</button>
+  </form>
+  <ul id="list"></ul>
+</main>
+<script>
+const cats = {Food:'#a8dcba',Travel:'#bfe3f2',Study:'#fbe8a6',Fun:'#fbd3d8',Other:'#d9cdf0'};
+let items = [];
+try { items = JSON.parse(localStorage.getItem('mint-expenses') || '[]'); } catch(e){ items = []; }
+const save = () => { try { localStorage.setItem('mint-expenses', JSON.stringify(items)); } catch(e){} };
+const money = n => '₹' + (Math.round(n * 100) / 100).toLocaleString('en-IN');
+const sel = document.getElementById('cat');
+Object.keys(cats).forEach(c => { const o = document.createElement('option'); o.textContent = c; sel.appendChild(o); });
+
+function render(){
+  const by = {}; Object.keys(cats).forEach(c => by[c] = 0);
+  items.forEach(i => by[i.cat] += i.amt);
+  const total = items.reduce((s,i) => s + i.amt, 0);
+  document.getElementById('total').textContent = money(total);
+
+  const C = 2 * Math.PI * 38; let acc = 0, ring = '<circle cx="50" cy="50" r="38" fill="none" stroke="#e3f1e8" stroke-width="16"/>';
+  const legend = document.getElementById('legend'); legend.innerHTML = '';
+  Object.keys(cats).forEach(c => {
+    if (total > 0 && by[c] > 0){
+      const d = by[c] / total * C;
+      ring += '<circle cx="50" cy="50" r="38" fill="none" stroke="' + cats[c] + '" stroke-width="16" stroke-dasharray="' + d + ' ' + (C - d) + '" stroke-dashoffset="' + (-acc) + '"/>';
+      acc += d;
+    }
+    const row = document.createElement('div');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = cats[c];
+    const nm = document.createElement('span'); nm.textContent = c;
+    const v = document.createElement('span'); v.textContent = money(by[c]);
+    row.append(dot, nm, v); legend.appendChild(row);
+  });
+  document.getElementById('ring').innerHTML = ring;
+
+  const list = document.getElementById('list'); list.innerHTML = '';
+  if (!items.length){ const p = document.createElement('p'); p.className = 'empty'; p.textContent = 'No expenses yet. Add your first one above.'; list.appendChild(p); }
+  items.forEach(i => {
+    const li = document.createElement('li');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = cats[i.cat];
+    const t = document.createElement('div'); t.className = 'txt';
+    t.textContent = i.note || i.cat;
+    const s = document.createElement('small'); s.textContent = i.cat + ' · ' + i.date; t.appendChild(s);
+    const a = document.createElement('span'); a.className = 'amt'; a.textContent = money(i.amt);
+    const d = document.createElement('button'); d.className = 'del'; d.textContent = '✕'; d.setAttribute('aria-label', 'Delete expense');
+    d.onclick = () => { items = items.filter(x => x !== i); save(); render(); };
+    li.append(dot, t, a, d); list.appendChild(li);
+  });
+}
+
+document.getElementById('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const amt = parseFloat(document.getElementById('amt').value);
+  const err = document.getElementById('err');
+  if (!(amt > 0)){ err.textContent = 'Enter an amount greater than 0.'; return; }
+  err.textContent = '';
+  items.unshift({ amt, cat: sel.value, note: document.getElementById('note').value.trim(),
+    date: new Date().toLocaleDateString('en-IN', {day:'numeric', month:'short'}) });
+  document.getElementById('amt').value = ''; document.getElementById('note').value = '';
+  save(); render();
+});
+render();
+</script>
+</body>
+</html>
